@@ -51,14 +51,16 @@ export async function registerPublicPortalLead(input: RegisterPublicPortalInput)
 
   const { error } = await supabase
     .from('public_portal_leads')
-    .upsert({
+    .insert({
       email: lead.email,
       name: lead.name || null,
       profile: lead.profile,
       interests: lead.interests,
       source: lead.source,
       last_seen_at: lead.createdAt,
-    }, { onConflict: 'email' });
+    });
 
+  // O visitante só pode inserir (sem ler nem alterar leads de outros). E-mail repetido = lead já registrado.
+  if (error?.code === '23505') return { persisted: true, lead };
   return { persisted: !error, lead, error: error?.message };
 }

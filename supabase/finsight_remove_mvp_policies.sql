@@ -31,6 +31,11 @@ begin
       ('mvp manage follow ups', 'follow_up_tasks'),
       ('mvp manage advisor client messages', 'advisor_client_messages'),
       ('mvp manage contact requests', 'contact_requests'),
+      -- Faturas e execuções de automação eram legíveis por qualquer visitante; a API lê com service_role.
+      ('billing invoices public read mvp', 'billing_invoices'),
+      ('automation runs public read mvp', 'automation_runs'),
+      -- Qualquer visitante podia sobrescrever o lead de outro e-mail; o site agora só insere (ON CONFLICT DO NOTHING).
+      ('public portal lead update own email mvp', 'public_portal_leads'),
       -- Tabelas legadas de schema.sql (o app usa as tabelas finsight_*): qualquer conta logada gerenciava tudo.
       ('authenticated manage tenants', 'tenants'),
       ('authenticated manage branding', 'tenant_branding'),
