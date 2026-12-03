@@ -14,6 +14,7 @@ import {
 import API_ENDPOINTS from '@/config/api';
 import { useTenant } from '@/context/TenantContext';
 import { Layout } from '@/components/layout/Layout';
+import ComplianceAnnouncement from '@/components/ComplianceAnnouncement';
 import { getWorkspaceStats } from '@/services/workspace';
 
 const actions = [
@@ -53,6 +54,7 @@ export default function AdvisorWorkspace() {
 
   return (
     <Layout>
+      <ComplianceAnnouncement isAdmin={false} />
       <section className="mb-8 rounded-3xl border border-slate-700/40 bg-slate-800/40 p-6 lg:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div>

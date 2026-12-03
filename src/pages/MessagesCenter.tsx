@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { CheckCircle2, MessageCircle, Send, ShieldCheck, Users } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, BadgeCheck, CheckCircle2, Eye, Fingerprint, MessageCircle, Send, ShieldCheck, Users } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { useAuth } from '@/context/AuthContext';
 import { getWorkspaceStats } from '@/services/workspace';
 import {
+  acknowledgeMessage,
   checkMessageCompliance,
   loadAdvisorClientMessages,
+  markMessageRead,
   sendAdvisorClientMessage,
+  shortHash,
   topicLabels,
   type AdvisorClientMessage,
   type MessageTopic,
 } from '@/services/advisorClientMessages';
+
+/** Instituições mais comuns, para sugerir no campo (o assessor pode digitar outra). */
+const commonInstitutions = ['XP Investimentos', 'BTG Pactual', 'Itaú', 'Safra', 'Genial', 'Warren', 'Ágora', 'Inter', 'Nu Invest', 'Órama'];
 
 const templates = [
   {
@@ -61,22 +68,35 @@ export default function MessagesCenter() {
     [stats.clients, selectedClientId, defaultClient]
   );
 
-  const [topic, setTopic] = useState<MessageTopic>(user?.role === 'client' ? 'question' : 'education');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialTopic = searchParams.get('topic') as MessageTopic | null;
+  const [topic, setTopic] = useState<MessageTopic>(
+    initialTopic && initialTopic in topicLabels ? initialTopic : user?.role === 'client' ? 'question' : 'education'
+  );
+  const [subject, setSubject] = useState(searchParams.get('subject') || '');
+  const [body, setBody] = useState(searchParams.get('body') || '');
+  const [institution, setInstitution] = useState('');
+  const [reviewed, setReviewed] = useState(false);
+  const isStaff = user?.role === 'admin' || user?.role === 'advisor';
   const [messages, setMessages] = useState<AdvisorClientMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   const compliance = checkMessageCompliance(`${subject} ${body}`);
-  const canSend = Boolean(user && selectedClient && subject.trim() && body.trim() && compliance.ok);
+  const needsReview = compliance.flagged.length > 0;
+  const canSend = Boolean(user && selectedClient && subject.trim() && body.trim() && compliance.ok && (!needsReview || reviewed));
 
   async function refreshMessages() {
     setLoading(true);
     try {
       const data = await loadAdvisorClientMessages({ clientId: selectedClient?.id, limit: 60 });
       setMessages(data);
+      // Quem recebe a mensagem registra a leitura ao abrir o histórico.
+      data
+        .filter((message) => message.source === 'supabase' && !message.readAt)
+        .filter((message) => (user?.role === 'client' ? message.senderRole !== 'client' : message.senderRole === 'client'))
+        .forEach((message) => { void markMessageRead(message.id); });
     } finally {
       setLoading(false);
     }
@@ -100,7 +120,7 @@ export default function MessagesCenter() {
     setSending(true);
     setFeedback('');
     try {
-      await sendAdvisorClientMessage({
+      const result = await sendAdvisorClientMessage({
         tenantId: tenant?.id,
         advisorId: advisor?.id,
         clientId: selectedClient.id,
@@ -110,16 +130,34 @@ export default function MessagesCenter() {
         subject,
         body,
         topic,
+        institution,
+        reviewedConfirmation: reviewed,
       });
+
+      if (!result.message) {
+        setFeedback(result.error || 'Não foi possível enviar.');
+        return;
+      }
 
       setSubject('');
       setBody('');
+      setReviewed(false);
       setTopic(user.role === 'client' ? 'question' : 'education');
-      setFeedback('Mensagem enviada e registrada. O próximo passo foi criado automaticamente.');
+      setFeedback(
+        result.persisted
+          ? `Mensagem registrada no histórico auditável${result.message.chainSeq ? ` (registro nº ${result.message.chainSeq})` : ''}. O próximo passo foi criado automaticamente.`
+          : 'Mensagem salva neste aparelho. Ela só entra no histórico auditável quando sua conta estiver conectada ao escritório.'
+      );
       await refreshMessages();
     } finally {
       setSending(false);
     }
+  }
+
+  async function handleAcknowledge(messageId: string) {
+    const result = await acknowledgeMessage(messageId);
+    setFeedback(result.ok ? 'Ciência registrada com data e hora.' : result.error || 'Não foi possível registrar a ciência.');
+    await refreshMessages();
   }
 
   return (
@@ -131,15 +169,20 @@ export default function MessagesCenter() {
               <MessageCircle className="w-3.5 h-3.5" />
               Comunicação
             </span>
-            <h1 className="text-3xl lg:text-5xl font-black tracking-tight text-white mb-4">Conversa registrada com contexto.</h1>
+            <h1 className="text-3xl lg:text-5xl font-black tracking-tight text-white mb-4">Conversa registrada, com histórico auditável.</h1>
             <p className="text-slate-300 text-lg leading-relaxed max-w-4xl">
-              Canal para relatórios, notícias, cenário macro, conteúdos educativos, dúvidas e pedidos de reunião.
+              Cada mensagem recebe data, autor e um selo de integridade. Ninguém edita nem apaga o que foi enviado, e o cliente confirma a leitura com um toque.
             </p>
+            {user?.role === 'admin' && (
+              <Link to="/admin/compliance" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-300 hover:text-emerald-200">
+                <ShieldCheck className="h-4 w-4" /> Abrir Central de Compliance
+              </Link>
+            )}
           </div>
           <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5 min-w-[260px]">
             <ShieldCheck className="w-6 h-6 text-emerald-400 mb-3" />
-            <h3 className="font-bold text-white mb-2">Padrão seguro</h3>
-            <p className="text-sm text-slate-300 leading-relaxed">Mensagens com linguagem informativa, educativa e histórico organizado.</p>
+            <h3 className="font-bold text-white mb-2">Pronto para o diretor responsável</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">Linguagem verificada antes do envio, mensagens sinalizadas para revisão e exportação do histórico.</p>
           </div>
         </div>
       </section>
@@ -177,6 +220,24 @@ export default function MessagesCenter() {
             </select>
           </label>
 
+          {isStaff && (
+            <label className="block mb-4">
+              <span className="block text-sm font-semibold text-slate-300 mb-2">Instituição relacionada (opcional)</span>
+              <input
+                value={institution}
+                onChange={(event) => setInstitution(event.target.value)}
+                list="finsight-institutions"
+                maxLength={60}
+                placeholder="Ex.: XP Investimentos, BTG Pactual"
+                className="w-full rounded-xl border border-slate-700/50 bg-slate-950/70 px-4 py-3 text-white placeholder:text-slate-500 focus:outline-none focus:border-primary/50"
+              />
+              <datalist id="finsight-institutions">
+                {commonInstitutions.map((name) => <option key={name} value={name} />)}
+              </datalist>
+              <span className="mt-1 block text-xs text-slate-500">Para quem atende por mais de uma corretora: o histórico fica separado por instituição.</span>
+            </label>
+          )}
+
           <label className="block mb-4">
             <span className="block text-sm font-semibold text-slate-300 mb-2">Assunto</span>
             <input
@@ -198,12 +259,23 @@ export default function MessagesCenter() {
             />
           </label>
 
-          <div className={`rounded-2xl border p-4 mb-4 ${compliance.ok ? 'border-emerald-500/20 bg-emerald-500/10' : 'border-amber-500/20 bg-amber-500/10'}`}>
+          <div className={`rounded-2xl border p-4 mb-4 ${!compliance.ok ? 'border-rose-500/30 bg-rose-500/10' : needsReview ? 'border-amber-500/20 bg-amber-500/10' : 'border-emerald-500/20 bg-emerald-500/10'}`}>
             <div className="flex gap-3">
-              <CheckCircle2 className={`w-5 h-5 shrink-0 mt-0.5 ${compliance.ok ? 'text-emerald-400' : 'text-amber-400'}`} />
+              {compliance.ok && !needsReview
+                ? <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-400" />
+                : <AlertTriangle className={`w-5 h-5 shrink-0 mt-0.5 ${compliance.ok ? 'text-amber-400' : 'text-rose-400'}`} />}
               <div>
                 <p className="text-sm font-bold text-white">Validação de linguagem</p>
                 <p className="text-sm text-slate-300 mt-1">{compliance.warning}</p>
+                {compliance.found.length > 0 && (
+                  <p className="text-xs text-slate-400 mt-1">Termos encontrados: {compliance.found.join(', ')}</p>
+                )}
+                {compliance.ok && needsReview && (
+                  <label className="mt-3 flex items-start gap-2 text-sm text-slate-200">
+                    <input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)} className="mt-1" />
+                    Revisei o texto: é informativo/educativo, não é recomendação individual nem promessa de resultado.
+                  </label>
+                )}
               </div>
             </div>
           </div>
@@ -231,7 +303,7 @@ export default function MessagesCenter() {
             <Send className="w-4 h-4" />
             {sending ? 'Enviando...' : 'Enviar mensagem'}
           </button>
-          {feedback && <p className="text-sm text-emerald-300 mt-3">{feedback}</p>}
+          {feedback && <p className="text-sm text-emerald-300 mt-3" role="status">{feedback}</p>}
         </form>
 
         <div className="rounded-3xl border border-slate-700/40 bg-slate-800/40 p-5 lg:p-6">
@@ -262,8 +334,45 @@ export default function MessagesCenter() {
                   <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-300">{roleLabel(message.senderRole)}</span>
                 </div>
                 <h3 className="font-bold text-white">{message.subject}</h3>
-                <p className="text-xs text-slate-400 mt-1">{message.senderName} · {formatDate(message.createdAt)}</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  {message.senderName} · {formatDate(message.createdAt)}
+                  {message.institution ? ` · ${message.institution}` : ''}
+                </p>
                 <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap mt-3">{message.body}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+                  {message.contentHash ? (
+                    <span title={message.contentHash} className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300">
+                      <Fingerprint className="h-3 w-3" /> Registro nº {message.chainSeq} · {shortHash(message.contentHash)}
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-slate-700 px-2.5 py-1 text-slate-400">
+                      {message.synced ? 'Registrado' : 'Só neste aparelho'}
+                    </span>
+                  )}
+                  {message.complianceFlags && message.complianceFlags.length > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-300">
+                      <AlertTriangle className="h-3 w-3" /> Sinalizada para revisão
+                    </span>
+                  )}
+                  {message.acknowledgedAt ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 font-semibold text-cyan-300">
+                      <BadgeCheck className="h-3 w-3" /> Ciência em {formatDate(message.acknowledgedAt)}
+                    </span>
+                  ) : message.readAt ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-600 px-2.5 py-1 text-slate-300">
+                      <Eye className="h-3 w-3" /> Lida em {formatDate(message.readAt)}
+                    </span>
+                  ) : null}
+                  {user?.role === 'client' && message.senderRole !== 'client' && message.source === 'supabase' && !message.acknowledgedAt && (
+                    <button
+                      type="button"
+                      onClick={() => void handleAcknowledge(message.id)}
+                      className="inline-flex items-center gap-1 rounded-full bg-cyan-400 px-3 py-1 font-bold text-slate-950 hover:bg-cyan-300"
+                    >
+                      <BadgeCheck className="h-3 w-3" /> Li e entendi
+                    </button>
+                  )}
+                </div>
               </article>
             ))}
           </div>

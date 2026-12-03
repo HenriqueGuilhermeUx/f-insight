@@ -13,7 +13,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
 
   <!-- SEO -->
-  <meta name="description" content="F-Insight - Plataforma white-label para escritórios entregarem inteligência de mercado, relatórios, conteúdo educativo e relacionamento digital aos clientes." />
+  <meta name="description" content="F-Insight para assessores e escritórios de investimento: canal com o cliente com histórico auditável, Central de Compliance para o diretor responsável e portal com a sua marca. Neutro entre corretoras. Piloto de 30 dias." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="F-Insight — relacionamento com o cliente que o diretor responsável consegue demonstrar" />
+  <meta property="og:description" content="Histórico auditável, ciência do cliente e Central de Compliance para escritórios que atendem por mais de uma corretora." />
+  <meta property="og:url" content="https://f-insight.org/" />
   <meta name="keywords" content="f-insight, white-label, escritórios de investimento, app do cliente, relatórios, conteúdo educativo, relacionamento digital" />
 
   <!-- Icons -->
@@ -21,10 +26,17 @@
   <link rel="apple-touch-icon" href="/finsight-app-icon.svg" />
   <link rel="manifest" href="/manifest.json" />
 
-  <title>F-Insight - White-label para escritórios de investimento</title>
+  <title>F-Insight — Compliance e relacionamento para assessores e escritórios de investimento</title>
+  <script>if (location.pathname !== "/" && location.pathname !== "/assessores-escritorios" && location.pathname !== "/precos") document.documentElement.classList.add("app-route");</script>
+  <style>html.app-route .seo-prerender{display:none}</style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><main class="seo-prerender" style="max-width:860px;margin:0 auto;padding:40px 20px;font-family:system-ui,sans-serif;color:#e2e8f0;background:#020617">
+    <h1>F-Insight: relacionamento com o cliente que o diretor responsável consegue demonstrar</h1>
+    <p>Para assessores e escritórios de investimento depois da Resolução CVM 178: canal assessor–cliente com histórico auditável (selo de integridade, sem edição nem exclusão), ciência do cliente, sinalização de linguagem de risco, Central de Compliance com exportação e dossiê por cliente, organização por corretora e portal com a marca do escritório.</p>
+    <p><a href="/assessores-escritorios">Conhecer a solução</a> · <a href="/precos">Piloto de 30 dias</a> · <a href="/radar">Radar de mercado</a> · <a href="/privacidade">Privacidade</a></p>
+    <p style="font-size:12px;color:#64748b">O F-Insight não é corretora, não faz custódia, não executa ordens e não emite recomendação de investimento.</p>
+  </main></div>
   <script type="module" src="/src/main.tsx"></script>
 
   <!-- Service Worker Registration -->

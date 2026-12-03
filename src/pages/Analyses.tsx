@@ -1,364 +1,233 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertTriangle,
   BarChart3,
-  Shield,
-  Target,
-  TrendingUp,
-  TrendingDown,
+  Calculator,
+  CheckCircle2,
   ChevronRight,
-  Award,
-  Star,
-  Info,
   Filter,
+  Info,
+  LineChart,
+  Send,
+  Shield,
+  TrendingUp,
+  XCircle,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { formatPrice, formatPercent, getScoreColor, getScoreBgColor, getGradeFromScore } from '@/lib/utils';
-import { fetchGrahamPicks, mockData } from '@/services/marketData';
 import { Layout } from '@/components/layout/Layout';
-import { Asset, GrahamScore } from '@/types';
+import { useAuth } from '@/context/AuthContext';
+import { REFERENCE_FUNDAMENTALS, REFERENCE_FUNDAMENTALS_LABEL } from '@/data/referenceFundamentals';
+import { educationalMessage, screenGraham, type GrahamScreen } from '@/lib/graham';
+import { fetchLiveAssetSnapshots } from '@/services/liveMarket';
 
-function GrahamCard({ pick, rank }: { pick: any; rank: number }) {
-  const scoreColor = getScoreColor(pick.score);
-  const bgColor = getScoreBgColor(pick.score);
-  const grade = getGradeFromScore(pick.score);
+interface LivePrice {
+  price: number;
+  changePercent: number;
+  fetchedAt: string | null;
+}
 
+const tools = [
+  { title: 'Graham & Valor', description: 'Estude margem de segurança e critérios de valor', icon: Calculator, to: '/graham-valor' },
+  { title: 'Screener de ações', description: 'Filtre por P/L, P/VP, dividendos e ROE', icon: Filter, to: '/screener-acoes' },
+  { title: 'Backtesting', description: 'Teste hipóteses com dados históricos', icon: LineChart, to: '/backtesting' },
+  { title: 'Radar de mercado', description: 'Cotações e variações acompanhadas', icon: TrendingUp, to: '/radar' },
+];
+
+const fmtPercent = (value: number) => `${value >= 0 ? '+' : ''}${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+
+function ScreenCard({ screen, live, canShare, onShare }: { screen: GrahamScreen; live?: LivePrice; canShare: boolean; onShare: () => void }) {
+  const { asset } = screen;
   return (
-    <Link
-      to={`/ativo/${pick.ticker}`}
-      className="bg-slate-800/40 hover:bg-slate-800/70 rounded-xl p-4 border border-slate-700/40 hover:border-emerald-500/30 transition-all group"
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-black text-slate-600">#{rank}</span>
-          <div>
-            <p className="font-mono font-bold text-cyan-400 group-hover:text-cyan-300 text-lg">
-              {pick.ticker}
+    <article className="flex flex-col rounded-2xl border border-slate-700/40 bg-slate-800/40 p-4">
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div>
+          <Link to={`/ativo/${asset.ticker}`} className="font-mono text-lg font-bold text-cyan-400 hover:text-cyan-300">{asset.ticker}</Link>
+          <p className="text-xs text-slate-400">{asset.name} · {asset.sector}</p>
+          {live && live.price > 0 && (
+            <p className="mt-1 text-xs text-slate-300">
+              Preço atual R$ {live.price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <span className={live.changePercent >= 0 ? ' text-emerald-400' : ' text-rose-400'}> {fmtPercent(live.changePercent)}</span>
             </p>
-            <p className="text-xs text-slate-400">{pick.name}</p>
-          </div>
+          )}
         </div>
-        <div className={cn(
-          'w-12 h-12 rounded-xl flex items-center justify-center',
-          pick.score >= 80 ? 'bg-emerald-500/20' : pick.score >= 60 ? 'bg-cyan-500/20' : 'bg-amber-500/20'
-        )}>
-          <span className={cn('text-2xl font-black', scoreColor)}>
-            {pick.score}
-          </span>
+        <div className="text-right">
+          <p className="text-2xl font-black text-white">{screen.passedCount}<span className="text-sm text-slate-500">/5</span></p>
+          <p className="text-[10px] uppercase tracking-wide text-slate-500">critérios</p>
         </div>
       </div>
 
-      {/* Score Bar */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between text-xs mb-1">
-          <span className="text-slate-400">Graham Score</span>
-          <span className={cn('font-bold px-2 py-0.5 rounded', bgColor, scoreColor)}>{grade}</span>
-        </div>
-        <div className="w-full bg-slate-700/50 rounded-full h-2">
-          <div
-            className={cn(
-              'h-2 rounded-full transition-all',
-              pick.score >= 80 ? 'bg-emerald-400' : pick.score >= 60 ? 'bg-cyan-400' : 'bg-amber-400'
-            )}
-            style={{ width: `${Math.min(100, pick.score)}%` }}
-          />
-        </div>
-      </div>
+      <ul className="mb-3 space-y-1.5">
+        {screen.criteria.map((criterion) => (
+          <li key={criterion.id} className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 text-slate-300">
+              {criterion.passed ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 text-slate-500" />}
+              <span title={criterion.rule}>{criterion.label}</span>
+            </span>
+            <span className="font-mono text-slate-200">{criterion.value}</span>
+          </li>
+        ))}
+      </ul>
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-slate-900/50 rounded-lg p-2">
-          <p className="text-[10px] text-slate-500">P/L</p>
-          <p className={cn('text-sm font-bold font-mono', pick.pe <= 15 ? 'text-emerald-400' : 'text-slate-300')}>
-            {pick.pe?.toFixed(1)}x
-          </p>
-        </div>
-        <div className="bg-slate-900/50 rounded-lg p-2">
-          <p className="text-[10px] text-slate-500">P/VP</p>
-          <p className={cn('text-sm font-bold font-mono', pick.pb <= 1.5 ? 'text-emerald-400' : 'text-slate-300')}>
-            {pick.pb?.toFixed(2)}x
-          </p>
-        </div>
-        <div className="bg-slate-900/50 rounded-lg p-2">
-          <p className="text-[10px] text-slate-500">DY</p>
-          <p className={cn('text-sm font-bold font-mono', pick.dy >= 6 ? 'text-emerald-400' : 'text-slate-300')}>
-            {pick.dy?.toFixed(1)}%
-          </p>
-        </div>
-        <div className="bg-slate-900/50 rounded-lg p-2">
-          <p className="text-[10px] text-slate-500">ROE</p>
-          <p className={cn('text-sm font-bold font-mono', pick.roe >= 15 ? 'text-emerald-400' : 'text-slate-300')}>
-            {pick.roe?.toFixed(1)}%
-          </p>
-        </div>
-      </div>
+      {screen.grahamGapPercent !== null && (
+        <p className="mb-2 text-xs text-slate-400">
+          Distância do limite de Graham: <strong className={screen.grahamGapPercent >= 0 ? 'text-emerald-300' : 'text-amber-300'}>{fmtPercent(screen.grahamGapPercent)}</strong>
+        </p>
+      )}
 
-      {/* Verdict */}
-      <div className="mt-4 pt-3 border-t border-slate-700/30">
-        <div className="flex items-center justify-between text-xs">
-          <span className={cn(
-            'px-2 py-1 rounded font-medium',
-            pick.score >= 80 ? 'bg-emerald-500/20 text-emerald-400' :
-            pick.score >= 60 ? 'bg-cyan-500/20 text-cyan-400' :
-            'bg-amber-500/20 text-amber-400'
-          )}>
-            {pick.score >= 80 ? 'Excelente' : pick.score >= 60 ? 'Bom' : 'Regular'}
-          </span>
-          <span className="text-slate-500 flex items-center gap-1">
-            <Info className="w-3 h-3" />
-            Ver detalhes
-          </span>
+      {screen.caveats.length > 0 && (
+        <div className="mb-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-2 text-[11px] leading-relaxed text-amber-100">
+          {screen.caveats.map((caveat) => (
+            <p key={caveat} className="flex gap-1.5"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {caveat}</p>
+          ))}
         </div>
-      </div>
-    </Link>
-  );
-}
+      )}
 
-function AnalysisCard({ title, description, icon: Icon, color, to }: { title: string; description: string; icon: any; color: string; to: string }) {
-  return (
-    <Link
-      to={to}
-      className="bg-slate-800/40 hover:bg-slate-800/70 rounded-xl p-6 border border-slate-700/40 hover:border-primary/30 transition-all group"
-    >
-      <div className="flex items-start gap-4">
-        <div className={cn(
-          'w-12 h-12 rounded-xl flex items-center justify-center',
-          color === 'cyan' && 'bg-cyan-500/20',
-          color === 'emerald' && 'bg-emerald-500/20',
-          color === 'amber' && 'bg-amber-500/20',
-          color === 'purple' && 'bg-purple-500/20',
-        )}>
-          <Icon className={cn(
-            'w-6 h-6',
-            color === 'cyan' && 'text-cyan-400',
-            color === 'emerald' && 'text-emerald-400',
-            color === 'amber' && 'text-amber-400',
-            color === 'purple' && 'text-purple-400',
-          )} />
-        </div>
-        <div className="flex-1">
-          <h3 className="font-bold text-white group-hover:text-primary transition-colors mb-1">
-            {title}
-          </h3>
-          <p className="text-sm text-slate-400">{description}</p>
-        </div>
-        <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-white transition-colors" />
-      </div>
-    </Link>
-  );
-}
-
-function ValuationCard({ asset }: { asset: Asset }) {
-  return (
-    <div className="bg-slate-800/40 rounded-xl p-4 border border-slate-700/40">
-      <div className="flex items-center justify-between mb-3">
-        <span className="font-mono font-bold text-cyan-400">{asset.ticker}</span>
-        <span className="text-xs text-slate-400">{asset.name}</span>
-      </div>
-      <div className="space-y-2">
-        <div className="flex justify-between">
-          <span className="text-xs text-slate-400">Preço Atual</span>
-          <span className="text-sm font-mono text-white">{formatPrice(asset.price, asset.currency)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-xs text-slate-400">Valor Intrínseco</span>
-          <span className="text-sm font-mono text-emerald-400">R$ 45.50</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-xs text-slate-400">Margem de Segurança</span>
-          <span className="text-sm font-mono text-emerald-400">+18%</span>
-        </div>
-        <div className="flex justify-between">
-          <span className="text-xs text-slate-400">Upside</span>
-          <span className="text-sm font-mono text-cyan-400">22%</span>
-        </div>
-      </div>
-    </div>
+      {canShare && (
+        <button
+          onClick={onShare}
+          className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-200 hover:border-emerald-300"
+        >
+          <Send className="h-3.5 w-3.5" /> Enviar leitura educativa ao cliente
+        </button>
+      )}
+    </article>
   );
 }
 
 export default function Analyses() {
-  const [grahamPicks, setGrahamPicks] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const canShare = user?.role === 'admin' || user?.role === 'advisor';
+  const [prices, setPrices] = useState<Record<string, LivePrice>>({});
+  const [priceSource, setPriceSource] = useState<{ source: string; updatedAt: string | null } | null>(null);
+  const [sortBy, setSortBy] = useState<'criteria' | 'gap' | 'ticker'>('criteria');
+
+  const screens = useMemo(() => {
+    const list = REFERENCE_FUNDAMENTALS.map(screenGraham);
+    return list.sort((a, b) => {
+      if (sortBy === 'ticker') return a.asset.ticker.localeCompare(b.asset.ticker);
+      if (sortBy === 'gap') return (b.grahamGapPercent ?? -Infinity) - (a.grahamGapPercent ?? -Infinity);
+      return b.passedCount - a.passedCount || (b.grahamGapPercent ?? 0) - (a.grahamGapPercent ?? 0);
+    });
+  }, [sortBy]);
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const picks = await fetchGrahamPicks();
-        setGrahamPicks(picks);
-      } catch (e) {
-        setGrahamPicks(mockData.grahamPicks);
-      } finally {
-        setLoading(false);
-      }
+    let active = true;
+    fetchLiveAssetSnapshots(REFERENCE_FUNDAMENTALS.map((item) => item.ticker))
+      .then((result) => {
+        if (!active) return;
+        const map: Record<string, LivePrice> = {};
+        for (const snapshot of result.snapshots) {
+          if (!snapshot.dataAvailable) continue;
+          map[snapshot.asset.ticker.toUpperCase()] = {
+            price: snapshot.asset.price,
+            changePercent: snapshot.asset.changePercent,
+            fetchedAt: snapshot.fetchedAt,
+          };
+        }
+        setPrices(map);
+        setPriceSource({ source: result.source, updatedAt: result.updatedAt });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
     };
-    loadData();
   }, []);
+
+  function shareWithClient(screen: GrahamScreen) {
+    const params = new URLSearchParams({
+      topic: 'education',
+      subject: `Leitura educativa: ${screen.asset.ticker} pelos critérios de Graham`,
+      body: educationalMessage(screen),
+    });
+    navigate(`/admin/contato?${params.toString()}`);
+  }
 
   return (
     <Layout>
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded-full font-medium">
-            <Shield className="w-3 h-3 inline mr-1" />
-            Graham & Doddsville
-          </span>
-        </div>
-        <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-          <BarChart3 className="w-6 h-6 text-cyan-400" />
-          Análises Especializadas
+      <section className="mb-8 rounded-3xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 via-slate-900/80 to-slate-950 p-6 lg:p-8">
+        <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-300">
+          <Shield className="h-3.5 w-3.5" /> Análise educativa
+        </span>
+        <h1 className="flex items-center gap-3 text-2xl font-bold text-white lg:text-4xl">
+          <BarChart3 className="h-7 w-7 text-cyan-400" />
+          Triagem pelos critérios de Graham
         </h1>
-        <p className="text-slate-400 mt-1">
-          Análises fundamentalistas, valuation e métricas avançadas
+        <p className="mt-3 max-w-4xl text-slate-300">
+          Cada ação é avaliada critério a critério, com os números à vista e os pontos de atenção do setor.
+          Não é ranking de compra: é um ponto de partida para estudo e conversa com o seu assessor.
         </p>
-      </div>
-
-      {/* Analysis Types */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-        <AnalysisCard
-          title="Graham & Doddsville"
-          description="Os melhores ativos por margem de segurança, P/L e solidez financeira"
-          icon={Shield}
-          color="emerald"
-          to="/graham"
-        />
-        <AnalysisCard
-          title=" valuation DCF"
-          description="Análise de fluxo de caixa descontado e preço justo"
-          icon={Target}
-          color="cyan"
-          to="/valuation"
-        />
-        <AnalysisCard
-          title="Análise Técnica"
-          description="Indicadores, suportes, resistências e padrões gráficos"
-          icon={TrendingUp}
-          color="purple"
-          to="/tecnica"
-        />
-        <AnalysisCard
-          title="Comparador de Ativos"
-          description="Compare métricas e fundamentos lado a lado"
-          icon={BarChart3}
-          color="amber"
-          to="/comparar"
-        />
-      </div>
-
-      {/* Graham Top Picks */}
-      <section className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded-full font-medium">
-                <Award className="w-3 h-3 inline mr-1" />
-                Ranking
-              </span>
-            </div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Shield className="w-5 h-5 text-emerald-400" />
-              Top Picks Graham
-            </h2>
-            <p className="text-sm text-slate-400 mt-1">
-              Baseado nos critérios de Benjamin Graham para investimentos defensivos
-            </p>
-          </div>
-          <Link
-            to="/graham"
-            className="text-sm text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
-          >
-            Ver ranking completo <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        {/* Criteria Explanation */}
-        <div className="bg-slate-800/40 rounded-xl p-4 border border-slate-700/40 mb-6">
-          <h3 className="text-sm font-semibold text-white mb-3">Critérios de Avaliação</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-slate-900/50 rounded-lg p-3">
-              <p className="text-xs text-slate-400 mb-1">P/L</p>
-              <p className="text-sm font-semibold text-emerald-400">Menor que 15x</p>
-            </div>
-            <div className="bg-slate-900/50 rounded-lg p-3">
-              <p className="text-xs text-slate-400 mb-1">P/VP</p>
-              <p className="text-sm font-semibold text-emerald-400">Menor que 1.5x</p>
-            </div>
-            <div className="bg-slate-900/50 rounded-lg p-3">
-              <p className="text-xs text-slate-400 mb-1">DY</p>
-              <p className="text-sm font-semibold text-emerald-400">Acima de 6%</p>
-            </div>
-            <div className="bg-slate-900/50 rounded-lg p-3">
-              <p className="text-xs text-slate-400 mb-1">ROE</p>
-              <p className="text-sm font-semibold text-emerald-400">Acima de 15%</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Picks Grid */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-slate-800/40 rounded-xl h-64 skeleton" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {grahamPicks.slice(0, 8).map((pick, index) => (
-              <GrahamCard key={pick.ticker} pick={pick} rank={index + 1} />
-            ))}
-          </div>
-        )}
       </section>
 
-      {/* Valuation Preview */}
-      <section className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              <Target className="w-5 h-5 text-cyan-400" />
-              valuation Rápido
-            </h2>
-            <p className="text-sm text-slate-400 mt-1">
-              Preço justo e margem de segurança calculados
-            </p>
-          </div>
-          <Link
-            to="/valuation"
-            className="text-sm text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
-          >
-            Ver todos <ChevronRight className="w-4 h-4" />
+      <section className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {tools.map(({ title, description, icon: Icon, to }) => (
+          <Link key={to} to={to} className="group flex items-center gap-3 rounded-2xl border border-slate-700/40 bg-slate-800/40 p-4 hover:border-cyan-500/40">
+            <Icon className="h-6 w-6 shrink-0 text-cyan-300" />
+            <div className="flex-1">
+              <p className="font-bold text-white group-hover:text-cyan-200">{title}</p>
+              <p className="text-xs text-slate-400">{description}</p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-slate-500" />
           </Link>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {mockData.stocks.br.slice(0, 4).map((asset) => (
-            <ValuationCard key={asset.ticker} asset={asset} />
-          ))}
-        </div>
+        ))}
       </section>
 
-      {/* Educational Section */}
-      <section className="bg-gradient-to-r from-cyan-900/20 to-transparent rounded-xl p-6 border border-cyan-500/20">
-        <div className="flex items-start gap-4">
-          <div className="w-12 h-12 bg-cyan-500/20 rounded-xl flex items-center justify-center">
-            <Info className="w-6 h-6 text-cyan-400" />
+      <section className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-white">Ações acompanhadas</h2>
+          <p className="text-xs text-slate-500">
+            {REFERENCE_FUNDAMENTALS_LABEL}.
+            {priceSource?.updatedAt ? ` Preços: ${priceSource.source}, atualizados em ${new Date(priceSource.updatedAt).toLocaleString('pt-BR')}.` : ' Preços ao vivo indisponíveis no momento.'}
+          </p>
+        </div>
+        <label className="text-sm text-slate-300">
+          Ordenar por{' '}
+          <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="rounded-lg border border-slate-700/50 bg-slate-950/70 px-2 py-1 text-white">
+            <option value="criteria">Critérios atendidos</option>
+            <option value="gap">Distância do limite de Graham</option>
+            <option value="ticker">Código</option>
+          </select>
+        </label>
+      </section>
+
+      <section className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {screens.map((screen) => (
+          <ScreenCard
+            key={screen.asset.ticker}
+            screen={screen}
+            live={prices[screen.asset.ticker]}
+            canShare={canShare}
+            onShare={() => shareWithClient(screen)}
+          />
+        ))}
+      </section>
+
+      <section className="mb-8 rounded-3xl border border-slate-700/40 bg-slate-800/40 p-6">
+        <h2 className="mb-3 flex items-center gap-2 text-xl font-bold text-white"><Info className="h-5 w-5 text-cyan-300" /> Como ler esta triagem</h2>
+        <div className="grid grid-cols-1 gap-4 text-sm leading-relaxed text-slate-300 md:grid-cols-2">
+          <div>
+            <p className="mb-2 font-semibold text-white">Os cinco critérios</p>
+            <ul className="space-y-1 text-slate-400">
+              <li>• P/L entre 0 e 15: preço moderado em relação ao lucro.</li>
+              <li>• P/VP até 1,5: preço moderado em relação ao patrimônio.</li>
+              <li>• P/L × P/VP até 22,5: o limite combinado proposto por Graham.</li>
+              <li>• Dividend yield acima de zero: a empresa distribui resultados.</li>
+              <li>• ROE de pelo menos 10%: o patrimônio gera retorno.</li>
+            </ul>
           </div>
           <div>
-            <h3 className="font-bold text-white mb-2">Sobre a Análise de Graham</h3>
-            <p className="text-sm text-slate-300 mb-4">
-              Benjamin Graham, mentor de Warren Buffett, desenvolveu um sistema de análise de ações
-              focado em investimentos defensivos. O objetivo é encontrar empresas sólidas
-              negociadas abaixo de seu valor intrínseco, garantindo margem de segurança.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <span className="text-xs px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded">P/L Máximo 15x</span>
-              <span className="text-xs px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded">P/VP Máximo 1.5x</span>
-              <span className="text-xs px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded">DY Mínimo 6%</span>
-              <span className="text-xs px-2 py-1 bg-cyan-500/20 text-cyan-400 rounded">ROE Mínimo 15%</span>
-            </div>
+            <p className="mb-2 font-semibold text-white">Limites desta leitura</p>
+            <ul className="space-y-1 text-slate-400">
+              <li>• A distância do limite de Graham é √(22,5 ÷ (P/L × P/VP)) − 1, calculada só com os múltiplos.</li>
+              <li>• Os múltiplos são de referência e não acompanham o preço em tempo real.</li>
+              <li>• Graham também olhava histórico de lucros e dividendos, endividamento e porte, que não estão aqui.</li>
+              <li>• Bancos e empresas de commodities pedem leitura própria (avisos em cada cartão).</li>
+            </ul>
           </div>
         </div>
+        <p className="mt-4 text-xs text-slate-500">
+          Conteúdo informativo e educacional. Não constitui recomendação de compra ou venda nem análise individualizada.
+        </p>
       </section>
     </Layout>
   );

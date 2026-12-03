@@ -274,6 +274,20 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="mb-6 flex flex-col gap-4 rounded-[2rem] border border-emerald-500/25 bg-gradient-to-r from-emerald-500/15 via-slate-900 to-slate-950 p-6 lg:flex-row lg:items-center lg:justify-between lg:p-8">
+        <div>
+          <p className="mb-1 text-xs font-black uppercase tracking-[0.16em] text-emerald-300">Para assessores e escritórios</p>
+          <h2 className="text-2xl font-black text-white lg:text-3xl">Atende por mais de uma corretora? Tenha o histórico com o cliente em ordem.</h2>
+          <p className="mt-2 max-w-3xl text-slate-300">
+            Canal com histórico auditável, ciência do cliente e Central de Compliance para o diretor responsável. Piloto de 30 dias sem custo.
+          </p>
+        </div>
+        <Link to="/assessores-escritorios" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 text-sm font-black text-slate-950 transition-colors hover:bg-emerald-300">
+          Conhecer a solução
+          <ArrowRight className="h-4 w-4" />
+        </Link>
+      </section>
+
       <section className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-[2rem] border border-slate-700/50 bg-slate-900/60 p-5 lg:p-6">
           <div className="mb-5 flex items-center justify-between gap-4">

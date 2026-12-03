@@ -36,6 +36,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminAdvisors from './pages/AdminAdvisors';
 import AdminClients from './pages/AdminClients';
 import AdminReports from './pages/AdminReports';
+import ComplianceCenter from './pages/ComplianceCenter';
 import AdminContents from './pages/AdminContents';
 import AdminContentFactory from './pages/AdminContentFactory';
 import ToolsHub from './pages/ToolsHub';
@@ -100,6 +101,7 @@ function App() {
             <Route path="/admin/contato" element={<ProtectedRoute roles={['admin', 'advisor']}><Professional><ContactCenter /></Professional></ProtectedRoute>} />
             <Route path="/admin/onboarding" element={<ProtectedRoute roles={['admin']}><OfficeOnboarding /></ProtectedRoute>} />
             <Route path="/admin/cobranca" element={<ProtectedRoute roles={['admin']}><Billing /></ProtectedRoute>} />
+            <Route path="/admin/compliance" element={<ProtectedRoute roles={['admin']}><Professional><ComplianceCenter /></Professional></ProtectedRoute>} />
             <Route path="/admin/automacoes" element={<ProtectedRoute roles={['admin']}><Professional><AutomationOps /></Professional></ProtectedRoute>} />
             <Route path="/admin/atualizacoes" element={<ProtectedRoute roles={['admin', 'advisor']}><Professional><ScheduledUpdatesHydrated /></Professional></ProtectedRoute>} />
             <Route path="/admin/status-dados" element={<ProtectedRoute roles={['admin', 'advisor']}><Professional><DataOperations /></Professional></ProtectedRoute>} />

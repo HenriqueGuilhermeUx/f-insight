@@ -44,6 +44,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 const STORAGE_KEY = 'f-insight-auth-user';
 const ACCOUNTS_KEY = 'f-insight-local-accounts';
+// Antigo acesso de revisão sem senha (removido). Mantido só para descartar contas locais antigas com esse e-mail.
 const REVIEWER_EMAIL = 'notarizex@gmail.com';
 const PASSWORD_ITERATIONS = 120_000;
 
@@ -84,19 +85,8 @@ function demoUser(role: AuthRole): AuthUser {
   };
 }
 
-function reviewerUser(): AuthUser {
-  return {
-    id: 'local-google-reviewer',
-    email: REVIEWER_EMAIL,
-    fullName: 'Revisor Google',
-    role: 'client',
-    isDemo: false,
-    plan: 'premium',
-  };
-}
-
 function isLocalBypassUser(user: AuthUser | null | undefined) {
-  return Boolean(user && (user.isDemo || normalizeEmail(user.email) === REVIEWER_EMAIL));
+  return Boolean(user && user.isDemo);
 }
 
 function userFromAccount(account: StoredAccount): AuthUser {
@@ -262,7 +252,7 @@ async function currentAccessToken() {
 }
 
 async function applyBillingEntitlement(user: AuthUser): Promise<AuthUser> {
-  if (user.isDemo || normalizeEmail(user.email) === REVIEWER_EMAIL) return user;
+  if (user.isDemo) return user;
 
   try {
     const token = await currentAccessToken();
@@ -421,13 +411,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signInWithPassword(email: string, password: string) {
         const normalizedEmail = normalizeEmail(email);
 
-        if (normalizedEmail === REVIEWER_EMAIL && password.length >= 6) {
-          const nextUser = reviewerUser();
-          setUser(nextUser);
-          saveLocalUser(nextUser);
-          return nextUser;
-        }
-
         if (isSupabaseConfigured && supabase) {
           const { data, error } = await supabase.auth.signInWithPassword({ email, password });
           if (error) throw new Error(friendlyAuthError(error.message));
@@ -448,7 +431,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         throw new Error(
-          'Não encontramos essa conta. Crie uma conta grátis ou use o acesso de revisão informado na Play Console.'
+          'Não encontramos essa conta. Crie uma conta grátis para continuar.'
         );
       },
       async signUpWithPassword(input) {
