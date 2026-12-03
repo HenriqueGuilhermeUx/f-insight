@@ -1,5 +1,6 @@
 // Market Data Service - Integrates with Backend API
 
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import { Asset, Index, NewsItem, MarketOverview } from '@/types';
 import API_ENDPOINTS from '@/config/api';
 
@@ -129,9 +130,7 @@ const GRAHAM_PICKS: any[] = [
 // Helper to check if API is available
 async function fetchFromAPI<T>(url: string, fallback: T): Promise<T> {
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('API request failed');
-    return await response.json();
+    return await fetchJsonWithWake<T>(url);
   } catch (error) {
     console.warn(`API unavailable, using fallback: ${url}`);
     return fallback;

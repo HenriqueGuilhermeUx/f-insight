@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import API_ENDPOINTS from '@/config/api';
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 
 interface LiveIndicator {
   symbol: string;
@@ -133,40 +134,51 @@ export default function Home() {
   const [macro, setMacro] = useState<MacroItem[]>(fallbackMacro);
   const [isLive, setIsLive] = useState(false);
   const [isMacroLive, setIsMacroLive] = useState(false);
+  const [connecting, setConnecting] = useState(true);
   const [macroUpdatedAt, setMacroUpdatedAt] = useState<string | undefined>();
 
   useEffect(() => {
-    fetch(API_ENDPOINTS.live.indicators)
-      .then((response) => (response.ok ? response.json() : null))
+    let active = true;
+    const markWaking = () => { if (active) setConnecting(true); };
+
+    fetchJsonWithWake<{ data?: LiveIndicator[] }>(API_ENDPOINTS.live.indicators, undefined, { onRetry: markWaking })
       .then((payload) => {
+        if (!active) return;
         const data = Array.isArray(payload?.data) ? payload.data : [];
         setIndicators(data);
         setIsLive(data.length > 0);
       })
       .catch(() => {
+        if (!active) return;
         setIndicators([]);
         setIsLive(false);
-      });
+      })
+      .finally(() => { if (active) setConnecting(false); });
 
-    fetch(`${API_ENDPOINTS.macro.overview}?refresh=true`)
-      .then((response) => (response.ok ? response.json() : null))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    fetchJsonWithWake<any>(`${API_ENDPOINTS.macro.overview}?refresh=true`, undefined, { onRetry: markWaking })
       .then((payload) => {
+        if (!active) return;
         setMacro(normalizeMacro(payload));
         setMacroUpdatedAt(payload?.updatedAt);
         setIsMacroLive(String(payload?.source || '').includes('online') || String(payload?.source || '').includes('banco-central'));
       })
       .catch(() => {
+        if (!active) return;
         setMacro(fallbackMacro);
         setIsMacroLive(false);
       });
 
-    fetch(API_ENDPOINTS.news.list)
-      .then((response) => (response.ok ? response.json() : null))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    fetchJsonWithWake<any>(API_ENDPOINTS.news.list)
       .then((payload) => {
+        if (!active) return;
         const next = normalizeNews(payload);
         if (next.length > 0) setNews(next);
       })
-      .catch(() => setNews(fallbackNews));
+      .catch(() => { if (active) setNews(fallbackNews); });
+
+    return () => { active = false; };
   }, []);
 
   const marketData = indicators;
@@ -174,13 +186,15 @@ export default function Home() {
 
   const marketMood = useMemo(() => {
     if (marketData.length === 0) {
-      return { label: 'Dados de mercado indisponíveis', text: 'A API está em contingência. O F-Insight não exibe preços fictícios; tente novamente em instantes.' };
+      return connecting
+        ? { label: 'Conectando aos dados', text: 'Buscando cotações e indicadores. No primeiro acesso do dia isso pode levar alguns segundos.' }
+        : { label: 'Dados de mercado indisponíveis', text: 'A API está em contingência. O F-Insight não exibe preços fictícios; tente novamente em instantes.' };
     }
     const avg = marketData.reduce((sum, item) => sum + item.changePercent, 0) / marketData.length;
     if (avg > 0.6) return { label: 'Mercado construtivo', text: 'A amostra acompanhada está positiva. Confirme fundamento, fluxo e notícia antes de agir.' };
     if (avg < -0.6) return { label: 'Mercado pressionado', text: 'A amostra está negativa. Priorize risco, liquidez, qualidade e horizonte.' };
     return { label: 'Mercado misto', text: 'Sem direção única. Separe empresas, setores, valuation e cenário macro.' };
-  }, [marketData]);
+  }, [marketData, connecting]);
 
   const summaryCards = useMemo(() => {
     const positiveCount = marketData.filter((item) => item.changePercent > 0).length;
@@ -232,7 +246,7 @@ export default function Home() {
                 Atualizado {updatedAt}
               </span>
               <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-xs font-bold text-cyan-300">
-                {isLive || isMacroLive ? 'dados online' : 'dados temporariamente indisponíveis'}
+                {isLive || isMacroLive ? 'dados online' : connecting ? 'conectando aos dados…' : 'dados temporariamente indisponíveis'}
               </span>
             </div>
 
@@ -312,7 +326,9 @@ export default function Home() {
               );
             }) : (
               <div className="p-5 text-sm leading-relaxed text-slate-400">
-                Cotações temporariamente indisponíveis. Nenhum preço de demonstração é exibido como se fosse atual.
+                {connecting
+                  ? 'Conectando aos dados de mercado… isso pode levar alguns segundos no primeiro acesso.'
+                  : 'Cotações temporariamente indisponíveis. Nenhum preço de demonstração é exibido como se fosse atual.'}
               </div>
             )}
           </div>

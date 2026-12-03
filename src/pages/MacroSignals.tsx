@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import API_ENDPOINTS from '@/config/api';
 import { useTenant } from '@/context/TenantContext';
 import { Layout } from '@/components/layout/Layout';
@@ -176,9 +177,8 @@ export default function MacroSignals() {
       if (forceRefresh) {
         await fetch(API_ENDPOINTS.macro.refresh, { method: 'POST' });
       }
-      const response = await fetch(API_ENDPOINTS.macro.overview);
-      if (!response.ok) throw new Error('Macro API unavailable');
-      const data = await response.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data: any = await fetchJsonWithWake(API_ENDPOINTS.macro.overview);
       setOverview({ ...fallbackOverview, ...data });
     } catch {
       setOverview(fallbackOverview);
