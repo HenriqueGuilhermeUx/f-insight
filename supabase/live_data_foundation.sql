@@ -142,9 +142,9 @@ create index if not exists idx_advisor_client_messages_created_at on public.advi
 -- 8) Solicitações da Central de Contato
 create table if not exists public.contact_requests (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid references public.tenants(id) on delete cascade,
-  advisor_id uuid references public.advisor_profiles(id) on delete set null,
-  client_id uuid references public.client_profiles(id) on delete set null,
+  tenant_id uuid references public.finsight_tenants(id) on delete cascade,
+  advisor_id uuid references public.finsight_advisor_profiles(id) on delete set null,
+  client_id uuid references public.finsight_client_profiles(id) on delete set null,
   requester_role text not null,
   requester_name text,
   requester_email text,
