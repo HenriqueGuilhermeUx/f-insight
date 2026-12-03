@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
+import ComplianceAnnouncement from '@/components/ComplianceAnnouncement';
 import { getWorkspaceStats } from '@/services/workspace';
 import { getScheduledUpdateStats } from '@/services/updateScheduler';
 import { getFollowUpStats } from '@/services/followUpEngine';
@@ -47,6 +48,7 @@ export default function AdminDashboard() {
 
   return (
     <Layout>
+      <ComplianceAnnouncement isAdmin={true} />
       <section className="mb-8 rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-slate-900/80 to-slate-950 p-6 lg:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>

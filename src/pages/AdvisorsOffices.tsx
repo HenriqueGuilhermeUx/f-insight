@@ -2,47 +2,45 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
-  Briefcase,
   Building2,
   CheckCircle2,
   ClipboardList,
-  MessageCircle,
+  Fingerprint,
+  Landmark,
   ShieldCheck,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 
 const modules = [
   {
-    title: 'Portal white-label',
-    text: 'Uma experiência de inteligência financeira com a marca do escritório para gerar autoridade e presença digital.',
+    title: 'Histórico auditável',
+    text: 'Cada mensagem ao cliente recebe data, autor e selo de integridade. Ninguém edita nem apaga, e o cliente confirma a leitura com um toque.',
+    icon: Fingerprint,
+  },
+  {
+    title: 'Central de Compliance',
+    text: 'Painel do diretor responsável: mensagens sinalizadas, clientes sem contato, dúvidas sem resposta, exportação e dossiê por cliente.',
+    icon: ShieldCheck,
+  },
+  {
+    title: 'Neutro entre corretoras',
+    text: 'Para o assessor que atende em mais de uma instituição: o histórico e os clientes ficam organizados por corretora, numa ferramenta que não pertence a nenhuma delas.',
+    icon: Landmark,
+  },
+  {
+    title: 'Portal e app com a sua marca',
+    text: 'Relatórios, conteúdos educativos, cenário macro e comunicação recorrente para manter o cliente próximo do escritório.',
     icon: Building2,
-  },
-  {
-    title: 'Workspace do assessor',
-    text: 'Radar, relatórios, conteúdos e follow-ups para transformar cenário de mercado em conversa útil com clientes.',
-    icon: Briefcase,
-  },
-  {
-    title: 'Área do cliente assessorado',
-    text: 'Ambiente educativo, mensagens do assessor, relatórios e app do cliente sem expor custódia, saldo ou patrimônio real.',
-    icon: Users,
-  },
-  {
-    title: 'Relacionamento recorrente',
-    text: 'Comunicação registrada, atualizações programadas, alertas e relatórios para manter o cliente próximo do escritório.',
-    icon: MessageCircle,
   },
 ];
 
 const checklist = [
-  'Portal público com dados, notícias, macro e radar para gerar audiência',
-  'Página premium individual separada para investidores que não vieram de escritórios',
-  'Login protegido para cliente, assessor, escritório e admin',
-  'Relatórios educativos com disclaimer e sem recomendação automática',
-  'White-label com marca do escritório e conteúdos próprios',
-  'Painel de relacionamento para acompanhamento de clientes',
+  'Fim da exclusividade: o assessor pode atuar em mais de uma corretora',
+  'Diretor responsável pelos controles internos do escritório',
+  'Comunicação com o cliente precisa ser organizada e demonstrável',
+  'Linguagem de recomendação e promessa de resultado é risco regulatório',
+  'Clientes sem contato e dúvidas sem resposta viram reclamação',
 ];
 
 export default function AdvisorsOffices() {
@@ -53,13 +51,14 @@ export default function AdvisorsOffices() {
           <div>
             <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-emerald-300">
               <Sparkles className="h-3.5 w-3.5" />
-              Solução para assessores e escritórios
+              Feito para a assessoria depois da CVM 178
             </span>
             <h1 className="max-w-5xl text-4xl font-black leading-tight tracking-tight text-white lg:text-6xl">
-              Um centro de inteligência para fortalecer o relacionamento com seus clientes.
+              Relacionamento com o cliente que o seu diretor responsável consegue demonstrar.
             </h1>
             <p className="mt-5 max-w-4xl text-lg leading-relaxed text-slate-300">
-              O F-Insight para escritórios combina portal white-label, app do cliente, workspace do assessor, relatórios e comunicação recorrente. A experiência pública atrai; a área logada organiza o relacionamento.
+              Canal assessor–cliente com histórico auditável, Central de Compliance e portal com a marca do escritório,
+              em uma ferramenta neutra para quem atende por mais de uma corretora.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <Link to="/demo" className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 text-sm font-black text-slate-950 transition-colors hover:bg-emerald-300">
@@ -67,7 +66,7 @@ export default function AdvisorsOffices() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link to="/precos" className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700/60 bg-slate-950/60 px-6 py-3 text-sm font-bold text-white transition-colors hover:border-emerald-400/60">
-                Ver planos B2B
+                Piloto de 30 dias
               </Link>
               <Link to="/login" className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-6 py-3 text-sm font-bold text-cyan-200 transition-colors hover:border-cyan-400/60">
                 Área Logada
@@ -78,7 +77,7 @@ export default function AdvisorsOffices() {
           <div className="rounded-[2rem] border border-slate-700/50 bg-slate-950/60 p-5 lg:p-6">
             <h2 className="mb-4 flex items-center gap-2 text-2xl font-black text-white">
               <ShieldCheck className="h-6 w-6 text-emerald-300" />
-              Sem quebrar a estrutura atual
+              O que mudou para os escritórios
             </h2>
             <div className="space-y-3">
               {checklist.map((item) => (
@@ -110,19 +109,20 @@ export default function AdvisorsOffices() {
       <section className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="rounded-3xl border border-cyan-500/20 bg-cyan-500/10 p-6">
           <BarChart3 className="mb-4 h-7 w-7 text-cyan-300" />
-          <h2 className="mb-3 text-3xl font-black text-white">O cliente vê valor sem ver complexidade.</h2>
+          <h2 className="mb-3 text-3xl font-black text-white">Menos WhatsApp solto, mais histórico organizado.</h2>
           <p className="leading-relaxed text-slate-300">
-            O app e o portal mostram mercado, macro, notícias, relatórios e educação. A parte de relacionamento com assessor aparece só depois do login, preservando a experiência pública limpa.
+            O assessor continua falando com o cliente do jeito que ele gosta, mas os comunicados importantes, relatórios e respostas
+            ficam registrados no F-Insight, com ciência do cliente e verificação antes do envio.
           </p>
         </div>
         <div className="rounded-3xl border border-slate-700/40 bg-slate-800/40 p-6">
           <h2 className="mb-4 text-2xl font-black text-white">Fluxo ideal</h2>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {[
-              'Usuário conhece o F-Insight pela página principal com dados e notícias',
-              'Investidor independente pode assinar o Premium individual',
-              'Cliente de escritório entra pela Área Logada e vê ambiente assessorado',
-              'Assessor entra no workspace para relatórios, mensagens e follow-ups',
+              'Assessor escreve; o F-Insight verifica a linguagem antes do envio',
+              'Mensagem entra no histórico com selo de integridade e corretora relacionada',
+              'Cliente lê no portal ou app e confirma a ciência com um toque',
+              'Diretor responsável acompanha, verifica e exporta tudo na Central de Compliance',
             ].map((step, index) => (
               <div key={step} className="rounded-2xl border border-slate-700/40 bg-slate-950/50 p-4">
                 <span className="mb-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-400 text-sm font-black text-slate-950">{index + 1}</span>
@@ -139,13 +139,18 @@ export default function AdvisorsOffices() {
             <ClipboardList className="h-7 w-7 text-emerald-300" />
             Implantação guiada para escritórios
           </h2>
-          <p className="max-w-4xl text-slate-300">Comece com piloto pago, marca própria, conteúdos iniciais e área de relacionamento pronta para clientes.</p>
+          <p className="max-w-4xl text-slate-300">Piloto de 30 dias sem custo para os escritórios do programa Fundadores, com a sua marca e implantação acompanhada.</p>
         </div>
         <Link to="/cadastro-escritorio" className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 text-sm font-black text-slate-950 transition-colors hover:bg-emerald-300">
-          Solicitar implantação
+          Quero o piloto
           <ArrowRight className="h-4 w-4" />
         </Link>
       </section>
+
+      <p className="mt-6 text-xs leading-relaxed text-slate-500">
+        O F-Insight não é corretora, não faz custódia, não executa ordens e não emite recomendação de investimento.
+        As ferramentas de compliance apoiam os controles internos do escritório e não substituem a análise do diretor responsável nem orientação jurídica.
+      </p>
     </Layout>
   );
 }

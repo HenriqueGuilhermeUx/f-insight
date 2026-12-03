@@ -44,6 +44,7 @@ const navItems: NavItem[] = [
   { label: 'Futuro IA', href: '/meu-futuro', icon: Sparkles, roles: ['admin', 'advisor', 'client'] },
   { label: 'Admin', href: '/admin', icon: Building2, roles: ['admin'] },
   { label: 'Implantação', href: '/admin/onboarding', icon: ShieldCheck, roles: ['admin'] },
+  { label: 'Compliance', href: '/admin/compliance', icon: ShieldCheck, roles: ['admin'] },
   { label: 'Cobrança', href: '/admin/cobranca', icon: CreditCard, roles: ['admin'] },
   { label: 'Automações', href: '/admin/automacoes', icon: Zap, roles: ['admin'] },
   { label: 'Assessor', href: '/assessor', icon: Briefcase, roles: ['admin', 'advisor'] },

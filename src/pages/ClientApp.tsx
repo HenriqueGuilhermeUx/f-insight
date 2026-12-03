@@ -26,6 +26,7 @@ import {
   Users,
   WalletCards,
 } from 'lucide-react';
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import API_ENDPOINTS from '@/config/api';
 import { useAuth } from '@/context/AuthContext';
 import { useTenant } from '@/context/TenantContext';
@@ -134,8 +135,8 @@ export default function ClientApp() {
   const [usdRate, setUsdRate] = useState('5.12');
 
   useEffect(() => {
-    fetch(API_ENDPOINTS.live.indicators)
-      .then((response) => response.ok ? response.json() : null)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    fetchJsonWithWake<any>(API_ENDPOINTS.live.indicators)
       .then((payload) => {
         const data = payload?.data || [];
         setIndicators(data);

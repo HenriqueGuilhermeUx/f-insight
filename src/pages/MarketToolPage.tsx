@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3, Calculator, CheckCircle2, Filter, Info, LineChart, Play, ShieldCheck, Target } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
+import { REFERENCE_FUNDAMENTALS, REFERENCE_FUNDAMENTALS_LABEL } from '@/data/referenceFundamentals';
 
 type Tool = 'graham' | 'screener' | 'backtesting';
 
@@ -8,12 +9,18 @@ interface MarketToolPageProps {
   tool: Tool;
 }
 
-const screenerRows = [
-  { ticker: 'PETR4', name: 'Petrobras PN', pe: '5,1x', pvp: '1,2x', dy: '12,4%', roe: '23%', score: 'Valor' },
-  { ticker: 'BBAS3', name: 'Banco do Brasil ON', pe: '4,8x', pvp: '0,9x', dy: '9,8%', roe: '21%', score: 'Dividendos' },
-  { ticker: 'VALE3', name: 'Vale ON', pe: '6,7x', pvp: '1,4x', dy: '7,1%', roe: '18%', score: 'Commodities' },
-  { ticker: 'ITUB4', name: 'Itaú Unibanco PN', pe: '8,9x', pvp: '1,7x', dy: '6,2%', roe: '20%', score: 'Qualidade' },
-];
+const fmtMultiple = (value: number, digits = 1) => value.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+// Mesma base de múltiplos de referência da tela de Análises, para os números não divergirem entre telas.
+const screenerRows = REFERENCE_FUNDAMENTALS.slice(0, 6).map((item) => ({
+  ticker: item.ticker,
+  name: item.name,
+  pe: `${fmtMultiple(item.pe)}x`,
+  pvp: `${fmtMultiple(item.pb)}x`,
+  dy: `${fmtMultiple(item.dy)}%`,
+  roe: `${fmtMultiple(item.roe, 0)}%`,
+  score: item.sector,
+}));
 
 const strategies = [
   'Buy & Hold',
@@ -113,7 +120,7 @@ export default function MarketToolPage({ tool }: MarketToolPageProps) {
           <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="text-2xl font-black text-white">Amostra do screener</h2>
-              <p className="text-sm text-slate-400">A versão completa libera filtros combinados, watchlists e exportação.</p>
+              <p className="text-sm text-slate-400">A versão completa libera filtros combinados, watchlists e exportação. {REFERENCE_FUNDAMENTALS_LABEL}.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {['P/L < 10', 'P/VP < 2', 'DY > 5%', 'ROE > 15%'].map((filter) => (

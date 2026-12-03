@@ -10,6 +10,7 @@ import {
 import { cn, getRelativeTime } from '@/lib/utils';
 import { mockData } from '@/services/marketData';
 import { Layout } from '@/components/layout/Layout';
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import API_ENDPOINTS from '@/config/api';
 import { NewsItem } from '@/types';
 
@@ -107,9 +108,8 @@ export default function News() {
       setLoading(true);
       setCheckedAt(new Date().toISOString());
       try {
-        const response = await fetch(API_ENDPOINTS.news.list);
-        if (!response.ok) throw new Error('News API unavailable');
-        const data = await response.json();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data: any = await fetchJsonWithWake(API_ENDPOINTS.news.list);
         if (!Array.isArray(data) || data.length === 0) throw new Error('Empty news API response');
         setNews(data.slice(0, 20));
         setFeedMode('live');

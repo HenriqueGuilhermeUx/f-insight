@@ -1,3 +1,4 @@
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import API_ENDPOINTS from '@/config/api';
 import type { Asset } from '@/types';
 
@@ -122,10 +123,8 @@ export async function fetchLiveAssetSnapshots(tickers: string[]): Promise<{
 
   const providerSymbols = metas.map((item) => item.providerSymbol);
   const url = `${API_ENDPOINTS.live.indicators}?symbols=${encodeURIComponent(providerSymbols.join(','))}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Live market unavailable (${response.status})`);
-
-  const payload = await response.json();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const payload: any = await fetchJsonWithWake(url);
   const rows: LiveIndicator[] = Array.isArray(payload?.data) ? payload.data : [];
   const bySymbol = new Map(rows.map((row) => [String(row.symbol || '').toUpperCase(), row]));
 

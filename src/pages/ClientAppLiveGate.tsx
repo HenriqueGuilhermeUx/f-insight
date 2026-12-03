@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import { fetchJsonWithWake } from '@/lib/apiFetch';
 import API_ENDPOINTS from '@/config/api';
 import ClientApp from '@/pages/ClientApp';
 
@@ -13,9 +14,8 @@ export default function ClientAppLiveGate() {
 
     async function checkLiveFeed() {
       try {
-        const response = await fetch(API_ENDPOINTS.live.indicators, { cache: 'no-store' });
-        if (!response.ok) throw new Error('market feed unavailable');
-        const payload = await response.json();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const payload: any = await fetchJsonWithWake(API_ENDPOINTS.live.indicators, { cache: 'no-store' });
         const data = Array.isArray(payload?.data) ? payload.data : [];
         const valid = data.some((item: any) => (
           typeof item?.symbol === 'string'

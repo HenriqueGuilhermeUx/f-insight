@@ -20,6 +20,10 @@ POST https://f-insight-api.onrender.com/api/automation/client-alert
 POST https://f-insight-api.onrender.com/api/billing/webhooks/woovi
 ```
 
+> **Autenticação obrigatória:** toda chamada POST para `/api/automation/*` precisa do header
+> `x-finsight-automation-secret` com o mesmo valor da variável `AUTOMATION_SHARED_SECRET` configurada no Render.
+> Sem a variável, a API recusa as chamadas (503); com valor errado, responde 401.
+
 ## Fluxo 1 — Woovi pago → ativar escritório
 
 Objetivo: transformar pagamento aprovado em onboarding automático.
