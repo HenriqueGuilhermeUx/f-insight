@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import ComplianceAnnouncement from '@/components/ComplianceAnnouncement';
+import NexOfficeOfficeCard from '@/components/NexOfficeOfficeCard';
 import { getWorkspaceStats } from '@/services/workspace';
 import { getScheduledUpdateStats } from '@/services/updateScheduler';
 import { getFollowUpStats } from '@/services/followUpEngine';
@@ -70,6 +71,8 @@ export default function AdminDashboard() {
           </div>
         </div>
       </section>
+
+      <NexOfficeOfficeCard businessName={stats.tenant?.brandName} />
 
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4 mb-8">
         {cards.map((card) => {
