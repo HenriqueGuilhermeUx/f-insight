@@ -27,6 +27,7 @@ export default function WhiteLabelSettings() {
   const [form, setForm] = useState<TenantBranding>(tenant);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const updateField = (key: keyof TenantBranding, value: string) => {
     setSaved(false);
@@ -42,9 +43,16 @@ export default function WhiteLabelSettings() {
 
   const handleSave = async () => {
     setSaving(true);
-    await saveTenant(form);
-    setSaving(false);
-    setSaved(true);
+    setSaveError('');
+    try {
+      await saveTenant(form, { requireServer: true });
+      setSaved(true);
+    } catch (cause) {
+      setSaved(false);
+      setSaveError(cause instanceof Error ? cause.message : 'Não foi possível salvar a marca.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleReset = () => {
@@ -186,6 +194,9 @@ export default function WhiteLabelSettings() {
               <RotateCcw className="w-4 h-4" />
               Voltar para demo
             </button>
+            {saveError && (
+              <span className="text-red-300 text-sm px-2">{saveError}</span>
+            )}
             {saved && (
               <span className="inline-flex items-center gap-2 text-emerald-400 text-sm px-2">
                 <BadgeCheck className="w-4 h-4" />
@@ -241,7 +252,7 @@ export default function WhiteLabelSettings() {
           </div>
           <div className="px-5 pb-5">
             <p className="text-xs text-slate-500 leading-relaxed">
-              MVP atual: salva a marca no navegador e tenta sincronizar com a API. Para produção completa, o próximo passo é persistir em banco e storage por escritório.
+              A marca é salva no banco do escritório e aplicada no portal e nos relatórios. O navegador guarda apenas uma cópia para carregar mais rápido.
             </p>
           </div>
         </aside>

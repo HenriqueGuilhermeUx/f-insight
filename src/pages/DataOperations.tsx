@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import API_ENDPOINTS from '@/config/api';
+import { supabase } from '@/lib/supabase';
 
 interface LiveStatus {
   supabase?: boolean;
@@ -65,9 +66,15 @@ export default function DataOperations() {
     setRefreshing(true);
     setError('');
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const { data: sessionData } = supabase
+        ? await supabase.auth.getSession()
+        : { data: { session: null } };
+      const token = sessionData.session?.access_token;
+      if (token) headers.Authorization = `Bearer ${token}`;
       const response = await fetch(API_ENDPOINTS.live.refresh, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
       });
       if (!response.ok) throw new Error('Refresh API unavailable');
       await loadStatus();
