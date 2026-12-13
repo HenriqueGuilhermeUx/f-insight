@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import API_ENDPOINTS from '@/config/api';
+import { supabase } from '@/lib/supabase';
 import { TenantBranding } from '@/types';
 
 const STORAGE_KEY = 'f-insight-tenant-branding';
@@ -18,9 +19,14 @@ export const defaultTenant: TenantBranding = {
 
 interface TenantContextValue {
   tenant: TenantBranding;
-  saveTenant: (tenant: TenantBranding) => Promise<void>;
+  // requireServer: true na tela white-label (erro de gravação aparece para o
+  // admin em vez de fingir que salvou). No cadastro do escritório é
+  // best-effort, porque a marca inicial já nasce gravada pela RPC de criação
+  // e a sessão pode ainda não carregar o tenant_id novo.
+  saveTenant: (tenant: TenantBranding, options?: { requireServer?: boolean }) => Promise<void>;
   resetTenant: () => void;
   buildReportParams: () => URLSearchParams;
+  openValuationReport: (ticker: string) => Promise<void>;
 }
 
 const TenantContext = createContext<TenantContextValue | undefined>(undefined);
@@ -67,6 +73,9 @@ function applyTenantTheme(tenant: TenantBranding) {
   root.style.setProperty('--tenant-secondary-hex', tenant.secondaryColor);
 }
 
+// localStorage é só cache de pintura/fallback offline. A fonte da verdade
+// da marca é o banco (via API autenticada): o que está salvo no servidor
+// sempre vence o cache local.
 function loadStoredTenant() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -77,6 +86,23 @@ function loadStoredTenant() {
   }
 }
 
+function cacheTenant(tenant: TenantBranding) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tenant));
+  } catch {
+    // Cache cheio/indisponível não pode derrubar a tela.
+  }
+}
+
+async function authenticatedHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (!supabase) return headers;
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 export function TenantProvider({ children }: { children: ReactNode }) {
   const [tenant, setTenant] = useState<TenantBranding>(() => loadStoredTenant() || defaultTenant);
 
@@ -85,42 +111,94 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   }, [tenant]);
 
   useEffect(() => {
-    const hasLocalTenant = Boolean(loadStoredTenant());
-    if (hasLocalTenant) return;
-
-    fetch(API_ENDPOINTS.tenants.current)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((remoteTenant) => {
-        if (remoteTenant?.tenantId) setTenant({ ...defaultTenant, ...remoteTenant });
-      })
-      .catch(() => undefined);
+    let cancelled = false;
+    (async () => {
+      try {
+        const headers = await authenticatedHeaders();
+        const response = await fetch(API_ENDPOINTS.tenants.current, { headers });
+        if (!response.ok) return;
+        const remoteTenant = await response.json().catch(() => null);
+        if (!cancelled && remoteTenant?.tenantId && remoteTenant.tenantId !== 'demo') {
+          const merged = { ...defaultTenant, ...remoteTenant };
+          setTenant(merged);
+          cacheTenant(merged);
+        }
+      } catch {
+        // Sem API, segue com cache local/demo.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const value = useMemo<TenantContextValue>(() => ({
     tenant,
-    async saveTenant(nextTenant) {
+    async saveTenant(nextTenant, options) {
       const normalized = { ...defaultTenant, ...nextTenant, updatedAt: new Date().toISOString() };
-      setTenant(normalized);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+      const headers = await authenticatedHeaders();
 
-      fetch(API_ENDPOINTS.tenants.current, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(normalized),
-      }).catch(() => undefined);
+      let response: Response | null = null;
+      try {
+        response = await fetch(API_ENDPOINTS.tenants.current, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(normalized),
+        });
+      } catch {
+        response = null;
+      }
+
+      if (response?.ok) {
+        const payload = await response.json().catch(() => null);
+        const saved = payload?.tenant
+          ? { ...defaultTenant, ...payload.tenant }
+          : normalized;
+        setTenant(saved);
+        cacheTenant(saved);
+        return;
+      }
+
+      if (options?.requireServer) {
+        const payload = response ? await response.json().catch(() => null) : null;
+        throw new Error(
+          payload?.error
+            ? `Não foi possível salvar a marca no servidor (${payload.error}).`
+            : 'Não foi possível salvar a marca no servidor. Verifique a conexão e tente de novo.'
+        );
+      }
+
+      // Best-effort (cadastro do escritório/demo): mantém a marca aplicada
+      // localmente; a gravação definitiva acontece na tela white-label.
+      setTenant(normalized);
+      cacheTenant(normalized);
     },
     resetTenant() {
       localStorage.removeItem(STORAGE_KEY);
       setTenant(defaultTenant);
     },
     buildReportParams() {
-      const params = new URLSearchParams();
-      params.set('tenantId', tenant.tenantId);
-      params.set('brandName', tenant.brandName);
-      params.set('primaryColor', tenant.primaryColor.replace('#', ''));
-      params.set('secondaryColor', tenant.secondaryColor.replace('#', ''));
-      params.set('disclosure', tenant.disclosure);
-      return params;
+      // A marca do PDF não vai mais por query string (era spoofável: qualquer
+      // pessoa gerava relatório com a marca que quisesse). O servidor usa a
+      // marca do escritório da sessão autenticada; sem sessão, sai neutro.
+      // Mantido por compatibilidade com as telas que ainda montam a URL —
+      // migrar esses pontos para openValuationReport.
+      return new URLSearchParams();
+    },
+    async openValuationReport(ticker) {
+      const url = API_ENDPOINTS.reports.valuation(ticker);
+      try {
+        const headers = await authenticatedHeaders();
+        const response = await fetch(url, { headers });
+        if (!response.ok) throw new Error(`Erro ${response.status}`);
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      } catch {
+        // Fallback neutro, sem marca de escritório.
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
     },
   }), [tenant]);
 
