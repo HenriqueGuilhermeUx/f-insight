@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /app
+Disallow: /area-logada
+Disallow: /portal
+
+Sitemap: https://f-insight.org/sitemap.xml
